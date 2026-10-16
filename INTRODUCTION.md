@@ -46,6 +46,16 @@ inputs:
       schema: "references/classic-hooks-reference.md and references/mods-overview.md"
       example: |
         { "modules": ["./register.tsx"] }
+    - pattern: "<plugin>/.mcp.json"
+      format: json
+      description: "MCP servers a plugin bundles (stdio local, or remote url); env via ${CLAUDE_PLUGIN_ROOT}, ${CLAUDE_PLUGIN_DATA}, ${user_config.KEY} — never literal secrets"
+      schema: "assets/templates/mcp.json.md"
+      example: |
+        { "mcpServers": { "my-tools": { "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/servers/my-tools.py"] } } }
+    - pattern: "assets/templates/collection-manifest.md (filled)"
+      format: markdown
+      description: "Component inventory for a multi-component plugin (collection) build"
+      schema: "assets/templates/collection-manifest.md"
     - pattern: "assets/plugin-brief-worksheet.md (filled)"
       format: markdown
       description: "Optional intake form for the fast path"
@@ -71,12 +81,18 @@ outputs:
     - name: "Plugin directory"
       path: "<plugin>/ (.claude-plugin/plugin.json, skills/, agents/, hooks/, .mcp.json, ...)"
       format: directory-tree
-      description: "Scaffolded classic plugin or mod, path-checked"
+      description: "Scaffolded classic plugin or mod, path-checked. Collections may include the all-events hook dispatcher (assets/scaffolds/hook-dispatcher/) and a local stdio MCP stub (assets/scaffolds/local-mcp/)"
       example: |
         repo-conventions/
           .claude-plugin/plugin.json
           skills/conventions/SKILL.md
           hooks/hooks.json
+    - name: "Collection manifest"
+      path: "filled assets/templates/collection-manifest.md"
+      format: markdown
+      description: "Component inventory for a collection build: type, name, purpose, shape rationale, owner skill, status per component"
+      example: |
+        6 rows: 2 skills, 3 commands, 1 agent, 1 stdio MCP (stub), hooks via dispatcher
     - name: "Validation record"
       path: "inline report, or --json output from claude plugin validate"
       format: json
@@ -137,6 +153,7 @@ conventions:
 | 3 (before choosing) | `references/decision-guide.md` | Any "which shape" question |
 | 4 (during execution) | `references/agent-playbook.claude-code.md` | Running scaffold, convert, audit, or publish workflows |
 | 5 (classic work) | `references/plugin-anatomy.md`, `classic-components.md`, `classic-hooks-reference.md` | Manifest, components, JSON hooks |
+| 5b (collections) | `references/collection-builder.md`, then `references/hook-dispatcher.md` | Bundling many components; hooks on many events |
 | 6 (mod work) | `references/mods-overview.md`, then `mods-event-catalog.md`, `mods-engine-api.md`, `mods-ui-rendering.md` | Writing a module |
 | 7 (as needed) | `mods-state-and-config.md`, `mods-testing-and-validation.md`, `mods-recipes.md` | State, tests, patterns |
 | 8 (shipping) | `marketplaces-and-distribution.md`, `cli-and-evals.md`, `security-and-org-policy.md` | Publish and govern |

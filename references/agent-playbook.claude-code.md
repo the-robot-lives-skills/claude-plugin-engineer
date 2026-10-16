@@ -20,6 +20,7 @@ persona: |
 
 capabilities:
   - Route a request to skill, command, agent, classic hook, mod hook, mod UI, MCP, LSP, or output style
+  - Design a plugin as a collection: route capabilities to components, delegate authoring, validate the bundle
   - Scaffold classic plugins and mods with correct layout, paths, and manifests
   - Write and review mod modules (events, $ API, state, UI, tests)
   - Convert a classic hook to a mod, or decide not to
@@ -573,6 +574,166 @@ steps:
 
 ---
 
+## Workflow F: Build a Plugin Collection
+
+### Trigger
+
+```
+"Bundle our skills, commands, agent, MCP server, and hooks into one plugin"
+"Design a devops kit plugin"
+"Set up a marketplace with several of our plugins"
+```
+
+### Steps
+
+```yaml
+workflow: build-collection
+duration: ~40-90 minutes
+
+steps:
+  - id: inventory
+    action: analyze
+    description: >
+      List every capability to ship and route each to exactly one shape per
+      references/collection-builder.md section 1: model-invoked -> skill;
+      user-typed -> user-invoked skill (disable-model-invocation); isolated
+      judgment -> agent; deterministic-on-event -> classic hook (the all-events
+      dispatcher when many events); state/IO -> local MCP server; UI -> mod.
+      Record the rejected alternative per capability.
+    gate: "Every capability has a shape and a one-line reason"
+
+  - id: manifest-worksheet
+    action: write
+    description: >
+      Fill assets/templates/collection-manifest.md as you route: components
+      table (type, name, purpose, shape rationale, owner skill, status), hook
+      event coverage, secrets/userConfig rows, version policy (pinned with a
+      bump routine, or commit-tracked — set in ONE place).
+
+  - id: delegate-components
+    action: delegate
+    description: >
+      Skill content -> skill-engineer. The MCP server -> mcp-engineer; until it
+      exists, copy assets/scaffolds/local-mcp/ and prove the .mcp.json pipe with
+      its unittest. Hook logic -> assets/scaffolds/hook-dispatcher/ (bin/hookd
+      routes on hook_event_name; handlers/<Event>.py overrides). Author the
+      manifest, layout, and wiring yourself.
+
+  - id: create-layout
+    action: write
+    description: >
+      Scaffold the plugin root per references/collection-builder.md section 2:
+      only plugin.json inside .claude-plugin/; skills/, agents/, hooks/
+      hooks.json (top-level "hooks" wrapper), .mcp.json, scripts/; commands/ is
+      legacy. Every manifest path starts ./ and stays inside the root. Full
+      example tree: devops-kit in references/collection-builder.md section 4.
+
+  - id: wire-manifest
+    action: write
+    description: >
+      Write plugin.json (name is required; version per policy; userConfig with
+      sensitive: true for secrets). Omit replacing keys (commands, agents,
+      outputStyles, workflows) unless overriding defaults — setting one hides
+      the default folder. See assets/templates/plugin.json.md and mcp.json.md.
+
+  - id: validate
+    action: run
+    description: >
+      Gates per plugin AND per marketplace root: validating a marketplace does
+      not open the listed plugins' component files.
+    commands: |
+      claude plugin validate ./plugins/<name> --strict
+      claude plugin validate . --strict
+      claude --plugin-dir ./plugins/<name>   # then /plugin Errors tab, /mcp
+    gate: "exit 0 on both validates; components visible on load"
+
+  - id: component-gates
+    action: run
+    description: >
+      Hook deny/allow paths by piping sample stdin JSON into the dispatcher or
+      each script (references/classic-hooks-reference.md section 5). MCP pipe
+      proof: the local-mcp stub's unittest. Footprint: claude plugin details
+      <name> and /skill-doctor across ALL bundled skills/agents/commands.
+      Optional behavior gate: claude plugin eval with a user-approved cost
+      ceiling.
+```
+
+### Output Template
+
+```markdown
+## Collection Build — <plugin>
+
+**Components:** <n skills, n commands, n agents, n MCP servers, n hook events> | **Worksheet:** filled collection-manifest.md attached
+**Gates:** validate plugin exit N · validate marketplace exit N · load <components seen> · hook paths tested · MCP pipe <pass>
+**Delegated:** <skills -> skill-engineer · MCP -> mcp-engineer · hooks -> dispatcher scaffold>
+**Next:** workflow D (audit), then E (publish)
+```
+
+---
+
+## Workflow G: Scaffold the All-Events Hook Dispatcher
+
+### Trigger
+
+```
+"I want hooks on every event"
+"Audit / log / guard everything from one plugin"
+```
+
+### Steps
+
+```yaml
+workflow: scaffold-hook-dispatcher
+duration: ~20-40 minutes
+
+steps:
+  - id: confirm-dispatcher-fits
+    action: analyze
+    description: >
+      A dispatcher pays off when handlers exist for several events or will
+      soon. For one or two events, plain hooks/hooks.json entries are smaller.
+      Every event the dispatcher claims must accept a command handler (for
+      example SessionStart accepts only command and mcp_tool) — see
+      references/classic-hooks-reference.md section 3.
+    gate: "Handler count (now or planned) justifies one dispatcher"
+
+  - id: copy-scaffold
+    action: write
+    description: >
+      Copy assets/scaffolds/hook-dispatcher/ into the plugin (bin/hookd plus
+      handlers/ and tests). Register bin/hookd for every claimed event in
+      hooks/hooks.json, referencing "${CLAUDE_PLUGIN_ROOT}/bin/hookd" (quoted
+      in shell form). Methodology and install steps:
+      references/hook-dispatcher.md.
+
+  - id: add-handlers
+    action: write
+    description: >
+      One handlers/<Event>.py override per event with real logic; delete
+      overrides you do not need (hookd answers a default for the rest). Keep
+      the executable bit on bin/hookd; mutable state in ${CLAUDE_PLUGIN_DATA},
+      never ${CLAUDE_PLUGIN_ROOT}.
+
+  - id: test-paths
+    action: run
+    description: >
+      Pipe sample stdin JSON per claimed event into bin/hookd (hook_event_name
+      set to that event) and record the deny/allow/observe outcome before any
+      claude load. Then validate --strict and load with --plugin-dir.
+    gate: "every claimed event has a recorded stdin -> exit-code check"
+```
+
+### Output Template
+
+```markdown
+## Hook Dispatcher — <plugin>
+
+**Events:** <list> | **Handlers:** <handler files kept> | **Untested:** <none or list>
+**Gates:** stdin checks recorded · validate --strict exit N · loads via --plugin-dir
+```
+
+---
+
 ## Quick Reference: Which Workflow When
 
 | User says | Workflow |
@@ -583,12 +744,14 @@ steps:
 | "Make this hook a mod" | C |
 | "Review / validate / why won't it load" | D |
 | "Publish / marketplace / team install" | E |
+| "Bundle many capabilities into one plugin / collection" | F |
+| "Hooks on many or all events via a dispatcher" | G |
 
 ## Integration Points
 
 | Skill | Hand off when |
 |---|---|
-| mcp-engineer | The shape is an MCP server to be built |
+| mcp-engineer | The shape is an MCP server to be built (bridge with the assets/scaffolds/local-mcp/ stub until it lands) |
 | skill-engineer | A bundled skill needs deep trigger and content design |
 | skill-evaluator | Behavior needs scenario testing beyond `plugin eval` |
 | devops-engineer | CI should run validate, test, eval |

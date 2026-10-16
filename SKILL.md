@@ -1,12 +1,13 @@
 ---
 name: claude-plugin-engineer
 description: >
-  Build, validate, and publish Claude Code plugins: plugin.json, marketplace.json, hooks.json, bundled
-  skills/commands/agents/MCP/LSP/output styles, classic hooks (PreToolUse, PostToolUse, SessionStart),
-  and the newer mods: function hooks, TUI plugins, panes, bands, status line, toasts, $.ui,
-  register(on), hot reload, claude plugin validate/test/eval, /skill-doctor. Not generic plugin-system
-  architecture (plugin-architect), MCP server authoring (mcp-engineer), standalone skill authoring
-  (skill-engineer), or standalone TUI apps (tui-engineer).
+  Build, validate, and publish Claude Code plugins and plugin collections: plugin.json,
+  marketplace.json, hooks.json, bundled skills/commands/agents/MCP/LSP/output styles, classic
+  hooks (PreToolUse, PostToolUse, SessionStart, all-events dispatcher), local stdio MCP server
+  stubs, multi-plugin marketplaces, and the newer mods: function hooks, TUI plugins, panes, bands,
+  status line, toasts, $.ui, register(on), hot reload, claude plugin validate/test/eval,
+  /skill-doctor. Not generic plugin-system architecture (plugin-architect), MCP server authoring
+  (mcp-engineer), standalone skill authoring (skill-engineer), or standalone TUI apps (tui-engineer).
 extended_description: >
   Use this skill when the user wants to create or modify a Claude Code plugin, decide whether a behavior
   should be a skill, slash command, subagent, classic JSON hook, mod hook, mod UI, MCP server, LSP server,
@@ -56,7 +57,7 @@ Capabilities:
 
 - **Shape decisions:** "Should this be a skill, hook, agent, MCP server, or mod?"
 - **Plugin scaffolding:** new plugin, new marketplace, bundling existing `.claude/` assets into a plugin.
-- **Classic hooks:** `hooks.json`, matchers, exit codes, JSON output, `if` filters, hook debugging.
+- **Classic hooks:** `hooks.json`, matchers, exit codes, JSON output, `if` filters, hook debugging; hooks on many or all events at once via the all-events dispatcher scaffold.
 - **Mods and TUI plugins:** live pane, band, status line, toast, tool-call guard, prompt rewrite, registered command or tool.
 - **Quality gates:** `validate`, `test`, `eval`, `/skill-doctor`, pre-publish audit.
 - **Distribution:** `marketplace.json`, source types, versions, tags, `extraKnownMarketplaces`, managed settings.
@@ -78,6 +79,7 @@ Full tree and criteria: [references/decision-guide.md](references/decision-guide
 | A `/plugin:name` shortcut with arguments | Skill with `argument-hint` (commands are legacy) | Classic | [classic-components.md](references/classic-components.md) |
 | A specialized subagent | Agent (`agents/*.md`) or `$.agent.register` | Classic or mod | [classic-components.md](references/classic-components.md) |
 | Run a script on an event, any language | Classic hook (`command`, `http`, `mcp_tool`, `prompt`, `agent`) | Classic | [classic-hooks-reference.md](references/classic-hooks-reference.md) |
+| Hooks on many or all events from one script | Classic hooks via the `hookd` all-events dispatcher | Classic | [hook-dispatcher.md](references/hook-dispatcher.md) |
 | Block or edit a tool call by simple rule | Classic `PreToolUse` (`permissionDecision`, `updatedInput`) | Classic | [classic-hooks-reference.md](references/classic-hooks-reference.md) |
 | Block or rewrite with logic, state, or `$.model` | Mod `tool.call` hook plus `.catch` deny | Mod | [mods-recipes.md](references/mods-recipes.md) |
 | Rewrite or drop the user's prompt | Mod `prompt.submit` (`next({...e, text})` or `{ drop }`) | Mod | [mods-event-catalog.md](references/mods-event-catalog.md) |
@@ -91,6 +93,15 @@ Full tree and criteria: [references/decision-guide.md](references/decision-guide
 | Change tone or response format | Output style (`output-styles/*.md`) | Classic | [classic-components.md](references/classic-components.md) |
 | Background poller or notifier | Monitor (`experimental.monitors`) or mod `$.clock.every` | Either | [decision-guide.md](references/decision-guide.md) |
 | Org-enforced behavior | Managed settings plus classic hooks; mods via `prependPlugins` | Either | [security-and-org-policy.md](references/security-and-org-policy.md) |
+
+## Building a Collection
+
+A plugin IS a collection: one installable bundle of skills, slash commands, agents, hooks, MCP servers, and output styles under a single `plugin.json`. When the request is "bundle our capabilities into a plugin" rather than "build one component":
+
+1. Inventory every capability and route it to one shape — model-invoked → skill; user-typed → user-invoked skill; isolated judgment → agent; deterministic on an event → classic hook; needs state/IO → local MCP server; needs UI → mod. Methodology and decision table: [references/collection-builder.md](references/collection-builder.md).
+2. Track the routes in [assets/templates/collection-manifest.md](assets/templates/collection-manifest.md) as you go.
+3. Delegate authoring: skill content → **skill-engineer**; the MCP server → **mcp-engineer** (until then, prove the pipe with the stdio stub [assets/scaffolds/local-mcp/](assets/scaffolds/local-mcp/)); hook logic across many events → the all-events dispatcher ([references/hook-dispatcher.md](references/hook-dispatcher.md), runnable scaffold [assets/scaffolds/hook-dispatcher/](assets/scaffolds/hook-dispatcher/)).
+4. Ship as one plugin — or list several plugins in one `marketplace.json` (multi-plugin marketplaces: [references/collection-builder.md](references/collection-builder.md) §7).
 
 ## A Mod in One Paragraph
 
@@ -190,15 +201,23 @@ Verified against **Claude Code 2.1.292 (2026-10-07)**. Mods are early access; th
 2. Marketplace entry and version policy: [marketplaces-and-distribution.md](references/marketplaces-and-distribution.md).
 3. Org rollout and trust: [security-and-org-policy.md](references/security-and-org-policy.md).
 
+### Path E: Plugin collection
+1. Playbook workflow F (build-collection) in [references/agent-playbook.claude-code.md](references/agent-playbook.claude-code.md).
+2. Methodology, layout, and the `devops-kit` example: [references/collection-builder.md](references/collection-builder.md).
+3. Wire MCP with [assets/templates/mcp.json.md](assets/templates/mcp.json.md); hooks via the dispatcher scaffold [assets/scaffolds/hook-dispatcher/](assets/scaffolds/hook-dispatcher/); MCP pipe proof via [assets/scaffolds/local-mcp/](assets/scaffolds/local-mcp/).
+4. `claude plugin validate` per plugin AND per marketplace; footprint with `claude plugin details`.
+
 ## Reference Guide
 
 | Task | Read |
 |---|---|
 | Route a request to a shape | [decision-guide.md](references/decision-guide.md) |
-| Run a scripted workflow (scaffold, convert, audit, publish) | [agent-playbook.claude-code.md](references/agent-playbook.claude-code.md) |
+| Design a plugin as a collection of components | [collection-builder.md](references/collection-builder.md) |
+| Run a scripted workflow (scaffold, convert, audit, publish, build a collection) | [agent-playbook.claude-code.md](references/agent-playbook.claude-code.md) |
 | Directory layout, `plugin.json`, paths, userConfig, naming | [plugin-anatomy.md](references/plugin-anatomy.md) |
 | Skills, commands, agents, output styles, LSP, MCP | [classic-components.md](references/classic-components.md) |
 | Classic hook events, matchers, stdin, exit codes, JSON output | [classic-hooks-reference.md](references/classic-hooks-reference.md) |
+| All-events hook dispatcher (`hookd`, handlers, install) | [hook-dispatcher.md](references/hook-dispatcher.md) |
 | What a mod is, layout, `register`, hook triple, reload flow | [mods-overview.md](references/mods-overview.md) |
 | Which `on()` event to hook and what it returns | [mods-event-catalog.md](references/mods-event-catalog.md) |
 | `$` nouns and method signatures, budgets | [mods-engine-api.md](references/mods-engine-api.md) |
@@ -231,10 +250,12 @@ Verified against **Claude Code 2.1.292 (2026-10-07)**. Mods are early access; th
 
 ### References
 - [agent-playbook.claude-code.md](references/agent-playbook.claude-code.md)
+- [collection-builder.md](references/collection-builder.md)
 - [decision-guide.md](references/decision-guide.md)
 - [plugin-anatomy.md](references/plugin-anatomy.md)
 - [classic-components.md](references/classic-components.md)
 - [classic-hooks-reference.md](references/classic-hooks-reference.md)
+- [hook-dispatcher.md](references/hook-dispatcher.md)
 - [mods-overview.md](references/mods-overview.md)
 - [mods-event-catalog.md](references/mods-event-catalog.md)
 - [mods-engine-api.md](references/mods-engine-api.md)
@@ -255,10 +276,16 @@ Verified against **Claude Code 2.1.292 (2026-10-07)**. Mods are early access; th
 - [templates/plugin.json.md](assets/templates/plugin.json.md)
 - [templates/marketplace.json.md](assets/templates/marketplace.json.md)
 - [templates/hooks.classic.json.md](assets/templates/hooks.classic.json.md)
+- [templates/mcp.json.md](assets/templates/mcp.json.md)
+- [templates/collection-manifest.md](assets/templates/collection-manifest.md)
 - [templates/mod-register.tsx.md](assets/templates/mod-register.tsx.md)
 - [templates/mod-types.index.d.ts.md](assets/templates/mod-types.index.d.ts.md)
 - [templates/mod.test.ts.md](assets/templates/mod.test.ts.md)
 - [templates/eval-case.md](assets/templates/eval-case.md)
+
+### Scaffolds
+- [scaffolds/local-mcp/](assets/scaffolds/local-mcp/) — minimal stdio MCP server stub (stdlib Python: initialize, tools/list, tools/call) with a unittest pipe test
+- [scaffolds/hook-dispatcher/](assets/scaffolds/hook-dispatcher/) — runnable all-events hook dispatcher plugin (`bin/hookd`, `handlers/<Event>.py`)
 
 ### Scripts
 - `scripts/.gitkeep` (reserved)
