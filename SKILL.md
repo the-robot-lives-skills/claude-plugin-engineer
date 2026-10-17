@@ -246,7 +246,7 @@ Verified against **Claude Code 2.1.292 (2026-10-07)**. Mods are early access; th
 ## Bundled Resources
 
 ### Root
-- [INTRODUCTION.md](INTRODUCTION.md)
+- [INTRODUCTION.md](references/INTRODUCTION.md)
 
 ### References
 - [agent-playbook.claude-code.md](references/agent-playbook.claude-code.md)
